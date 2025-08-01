@@ -1,0 +1,38 @@
+trigger:
+  branches:
+    include:
+      - mahesh_private_branch
+
+pool:
+  name: "SelfHostedPool" # or use 'windows-latest' if using Microsoft-hosted agent
+
+variables:
+  - name: buildDir
+    value: "dist" # Default Expo export dir — update if it's different
+  - group: StaticWebAppSecrets
+
+steps:
+  - task: NodeTool@0
+    inputs:
+      versionSpec: "20.x"
+    displayName: "Use Node.js 20.x"
+
+  - script: npm install
+    displayName: "Install Dependencies"
+
+  - script: npx expo export --platform web
+    displayName: "Export Web Build"
+
+  - task: AzureCLI@2
+    inputs:
+      azureSubscription: "Test Connection" # Azure DevOps service connection
+      scriptType: "ps"
+      scriptLocation: "inlineScript"
+      inlineScript: |
+        az storage blob upload-batch `
+          --account-name lbsstatic2025 `
+          --account-key "$(STORAGE_KEY)" `
+          --source "$(buildDir)" `
+          --destination '$web' `
+          --overwrite
+    displayName: "Upload to Azure Static Website"
